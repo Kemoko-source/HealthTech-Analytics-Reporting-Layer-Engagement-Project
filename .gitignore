@@ -1,0 +1,6 @@
+# Secrets: the real database password
+.env
+# Generated data: rebuilt any time with scripts/scale_up.py, too large for git
+scaled/
+# Python cache
+__pycache__/

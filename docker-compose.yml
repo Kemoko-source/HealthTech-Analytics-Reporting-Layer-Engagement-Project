@@ -1,0 +1,47 @@
+# HealthTech lab server: PostgreSQL 16 on deliberately modest hardware.
+# Do not raise these limits to make a query pass; a changed setting needs an ADR.
+services:
+  db:
+    # --- Which PostgreSQL ------------------------------------------------------
+    # Pinned to the exact version the lab is graded on, so results are reproducible.
+    image: postgres:16.15
+    container_name: healthtech-db
+
+    # --- Hardware limits (the "existing infrastructure") ----------------------
+    # shared_buffers = PostgreSQL's own memory cache for table data (128 MB).
+    command: ["postgres", "-c", "shared_buffers=128MB"]
+    cpus: 1                 # one CPU core
+    mem_limit: 1g           # 1 GB of memory for the whole server
+    shm_size: 256m          # shared memory PostgreSQL needs; Docker's 64 MB default is too small
+
+    # --- Login details --------------------------------------------------------
+    # User and database name are fixed by the lab; only the password is secret,
+    # so it comes from .env (never committed). Missing password = loud error.
+    environment:
+      POSTGRES_USER: healthtech
+      POSTGRES_DB: healthtech
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGUSER: healthtech        # defaults for psql inside the container,
+      PGDATABASE: healthtech    # so `docker compose exec db psql` needs no flags
+
+    # --- Network --------------------------------------------------------------
+    # Host port 5433 avoids clashing with a PostgreSQL already installed on the laptop.
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+
+    # --- Storage --------------------------------------------------------------
+    volumes:
+      - pgdata:/var/lib/postgresql/data      # database files survive container restarts
+      - ./:/workspace:ro                     # project folder, read-only, so psql can read our SQL and CSVs
+    working_dir: /workspace/M04_Resources    # so `psql -f schema.sql` finds data/*.csv
+
+    # --- Health check ---------------------------------------------------------
+    # Scripts wait for "healthy" before sending SQL, so they never race the startup.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthtech -d healthtech"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
