@@ -1,0 +1,167 @@
+SET
+=== MONEY ============================================================
+F-01 Duplicate bills: same encounter, same amount, same date
+ duplicate_groups | extra_bills | overstated_charges 
+------------------+-------------+--------------------
+              420 |         420 |          872820.60
+
+F-02 Bills whose encounter does not exist
+ orphan_bills |  charged  | collected 
+--------------+-----------+-----------
+          311 | 636177.56 |      0.00
+
+F-03 Payment status compared with the amounts
+ payment_status | bills | paid_in_full | paid_nothing | avg_share_paid 
+----------------+-------+--------------+--------------+----------------
+ outstanding    | 27444 |         9004 |         4861 |           0.68
+ paid           | 54113 |        17759 |         9056 |           0.69
+ partially_paid | 27947 |         8910 |         4573 |           0.70
+ written_off    | 27108 |         8923 |         4542 |           0.69
+
+F-04 Unusual amounts and dates on bills
+ negative_charges | paid_more_than_charged | missing_charge | billed_before_visit 
+------------------+------------------------+----------------+---------------------
+              141 |                    577 |              0 |                   0
+
+F-05 Encounters without any bill, by visit type
+ visit_type | encounters | without_bill 
+------------+------------+--------------
+ emergency  |      28542 |          257
+ inpatient  |      29470 |          270
+ outpatient |      80676 |         2279
+
+=== READMISSIONS AND VISITS ===========================================
+F-06 Patients with a visit after a discharge marked "expired" (died)
+ patients | visits_after_death 
+----------+--------------------
+     1812 |               9400
+
+F-07 Impossible or missing dates on encounters
+ discharge_before_admission | never_closed | never_closed_outpatient | multi_day_outpatient | after_extract_end 
+----------------------------+--------------+-------------------------+----------------------+-------------------
+                        180 |          565 |                       0 |                    0 |                 0
+
+F-08 Never-closed encounters by age (days open at end of extract, 2026-08-31)
+ visit_type | open_30_days_or_less | open_over_30_days 
+------------+----------------------+-------------------
+ emergency  |                  115 |                 0
+ inpatient  |                  138 |               312
+
+F-09 Encounters pointing to a patient or provider that does not exist
+ unknown_patient | unknown_provider | blank_patient | blank_provider 
+-----------------+------------------+---------------+----------------
+              95 |              240 |             0 |              0
+
+=== SPECIALTY AND DEPARTMENT ===========================================
+F-10 Encounter specialty (front-end copy) disagrees with the provider's specialty
+ encounters_with_known_provider | specialty_mismatch | providers_involved 
+--------------------------------+--------------------+--------------------
+                         138448 |               1397 |                314
+
+F-11 Department recorded on encounters: first month it appears
+ first_with_department | last_without_department | encounters_without_department | pct_without 
+-----------------------+-------------------------+-------------------------------+-------------
+ 2025-07-01            | 2025-06-30              |                         57434 |        41.4
+
+F-12 Encounter department disagrees with the provider's current department (after the upgrade)
+ encounters_with_department | differs_from_current | providers_involved 
+----------------------------+----------------------+--------------------
+                      81106 |                 3649 |                 29
+
+F-13 Providers seen in more than one department after the upgrade
+ n_departments | providers 
+---------------+-----------
+             1 |       421
+             2 |        37
+
+F-14 Encounter department does not match the encounter specialty (by name)
+ encounters_with_department | department_specialty_mismatch | unknown_department 
+----------------------------+-------------------------------+--------------------
+                      81254 |                          2681 |                  0
+
+=== DIAGNOSES AND PROCEDURES ===========================================
+F-15 Diagnosis codes written in more than one format
+ codes_as_entered | codes_after_normalising | rows_missing_dot | descriptions 
+------------------+-------------------------+------------------+--------------
+               37 |                      20 |            15114 |           20
+
+F-16 Primary diagnosis per encounter (expected: exactly one)
+ primaries | encounters 
+-----------+------------
+         1 |     134367
+         2 |       1513
+         3 |          2
+
+F-17 Diagnoses and procedures pointing to an encounter that does not exist
+   source   |  rows  | orphans 
+------------+--------+---------
+ procedures | 126377 |       0
+ diagnoses  | 255612 |       0
+
+F-18 Diagnoses and procedures dated outside their encounter
+   source   | before_admission | after_discharge 
+------------+------------------+-----------------
+ procedures |                0 |             159
+ diagnoses  |                0 |             314
+
+F-19 Procedure performed by a different provider from the encounter's (may be legitimate)
+ procedures | other_provider | unknown_provider 
+------------+----------------+------------------
+     126377 |            208 |                0
+
+F-20 Does the procedure fit the specialty? Top procedures per specialty
+       specialty_name       | procedures | distinct_procedure_codes |                    most_common_procedure                     
+----------------------------+------------+--------------------------+--------------------------------------------------------------
+ Cardiology                 |       8259 |                       15 | Intubation, endotracheal, emergency procedure
+ Emergency Medicine         |      11096 |                       15 | Chemotherapy administration, intravenous infusion
+ General Medicine           |      14931 |                       15 | Psychotherapy, 60 minutes
+ General Surgery            |       6934 |                       15 | Office/outpatient visit, established patient, low complexity
+ Nephrology                 |      10953 |                       15 | Lithotripsy, extracorporeal shock wave
+ Neurology                  |       8329 |                       15 | Comprehensive metabolic panel
+ Obstetrics and Gynaecology |       8834 |                       15 | Total hip arthroplasty
+ Oncology                   |      14096 |                       15 | Chemotherapy administration, intravenous infusion
+ Orthopaedics               |       9698 |                       15 | Total hip arthroplasty
+ Paediatrics                |      12097 |                       15 | Lithotripsy, extracorporeal shock wave
+ Psychiatry                 |      10241 |                       15 | Emergency department visit, high complexity
+ Pulmonology                |      10909 |                       15 | Psychotherapy, 60 minutes
+
+=== PATIENTS AND PROVIDERS =============================================
+F-21 Sex coded in several ways
+ sex_as_entered | patients 
+----------------+----------
+ F              |     6713
+ M              |     6557
+ f              |     3511
+ m              |     3467
+ Female         |     3431
+ U              |     3403
+ 1              |     3375
+ (blank)        |     3372
+ Male           |     3354
+ 2              |     3337
+
+F-22 Possible duplicate patients: same name and date of birth
+ duplicate_groups | patients_involved 
+------------------+-------------------
+              240 |               481
+
+F-23 Impossible patient dates
+ born_after_registration | born_after_extract | born_before_1900 | no_birth_date 
+-------------------------+--------------------+------------------+---------------
+                    1645 |                 28 |               70 |             0
+
+F-24 Visits before the patient was born or before the provider was hired
+ visit_before_birth | visit_before_provider_hired | visits_with_inactive_provider 
+--------------------+-----------------------------+-------------------------------
+                139 |                           0 |                          5229
+
+F-25 Provider NPI: duplicates and failed check digit (Luhn with the 80840 prefix)
+ providers | duplicate_npi | failed_check_digit 
+-----------+---------------+--------------------
+       318 |             0 |                290
+
+F-26 Reference tables: providers pointing to unknown specialties or departments
+ unknown_specialty | unknown_department | department_differs_from_specialty 
+-------------------+--------------------+-----------------------------------
+                 0 |                  0 |                                 0
+

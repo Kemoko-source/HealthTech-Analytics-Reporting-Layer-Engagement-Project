@@ -1,0 +1,5 @@
+baseline/q1_specialty_volume.sql | cold 1816.587 ms | warm median 1802.460 ms
+baseline/q2_dx_proc_pairs.sql | cold 13320.915 ms | warm median 13088.501 ms
+baseline/q3_readmissions.sql | cold 1732.194 ms | warm median 1635.792 ms
+baseline/q4_revenue.sql | cold 2367.631 ms | warm median 2152.712 ms
+first-draft q3 (correlated EXISTS in SELECT list): cancelled after 10+ min, see q3_naive_attempt_x4.txt

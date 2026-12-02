@@ -1,0 +1,34 @@
+Timing is on.
+SET
+Time: 0.359 ms
+COPY 12
+Time: 6.596 ms
+COPY 33
+Time: 6.722 ms
+COPY 318
+Time: 10.785 ms
+COPY 486240
+Time: 4515.213 ms (00:04.515)
+COPY 1664256
+Time: 19459.501 ms (00:19.460)
+COPY 3067344
+Time: 27995.536 ms (00:27.996)
+COPY 1516524
+Time: 9500.596 ms (00:09.501)
+COPY 1639344
+Time: 13585.451 ms (00:13.585)
+ANALYZE
+Time: 3540.560 ms (00:03.541)
+ table_name  |  count  
+-------------+---------
+ billing     | 1639344
+ departments |      33
+ diagnoses   | 3067344
+ encounters  | 1664256
+ patients    |  486240
+ procedures  | 1516524
+ providers   |     318
+ specialties |      12
+(8 rows)
+
+Time: 1949.259 ms (00:01.949)
