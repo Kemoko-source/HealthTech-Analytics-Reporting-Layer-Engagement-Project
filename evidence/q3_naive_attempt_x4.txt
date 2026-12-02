@@ -1,0 +1,55 @@
+-- First draft of Q3: readmission check as a correlated EXISTS in the SELECT list.
+-- Cancelled after 10+ minutes at default scale (x4). Plan below: the subquery is a
+-- full scan of encounters run once per discharge, twice (SubPlan 1 and 2).
+
+
+SELECT
+    s.specialty_name,
+    count(*)                                         AS discharges,
+    count(*) FILTER (WHERE r.is_readmitted)          AS readmitted,
+    round(100.0 * count(*) FILTER (WHERE r.is_readmitted) / count(*), 1)
+                                                     AS readmission_rate_pct
+FROM (
+    SELECT
+        i.specialty_id,
+        EXISTS (
+            SELECT 1
+            FROM clinical.encounters n
+            WHERE n.patient_id     = i.patient_id
+              AND n.encounter_id  <> i.encounter_id
+              AND n.admission_date BETWEEN i.discharge_date AND i.discharge_date + 30
+        ) AS is_readmitted
+    FROM clinical.encounters i
+    WHERE i.discharge_date IS NOT NULL
+) r
+LEFT JOIN clinical.specialties s ON s.specialty_id = r.specialty_id
+GROUP BY s.specialty_name
+ORDER BY readmission_rate_pct DESC;
+
+                                                                                     QUERY PLAN                                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=20528559087.72..20528559087.75 rows=12 width=62)
+   Sort Key: (round(((100.0 * (count(*) FILTER (WHERE (SubPlan 2)))::numeric) / (count(*))::numeric), 1)) DESC
+   ->  GroupAggregate  (cost=36238.37..20528559087.50 rows=12 width=62)
+         Group Key: s.specialty_name
+         ->  Gather Merge  (cost=36238.37..100585.63 rows=552496 width=26)
+               Workers Planned: 2
+               ->  Sort  (cost=35238.35..35813.86 rows=230207 width=26)
+                     Sort Key: s.specialty_name
+                     ->  Hash Left Join  (cost=1.27..9226.45 rows=230207 width=26)
+                           Hash Cond: (i.specialty_id = s.specialty_id)
+                           ->  Parallel Seq Scan on encounters i  (cost=0.00..8407.47 rows=230207 width=16)
+                                 Filter: (discharge_date IS NOT NULL)
+                           ->  Hash  (cost=1.12..1.12 rows=12 width=18)
+                                 ->  Seq Scan on specialties s  (cost=0.00..1.12 rows=12 width=18)
+         SubPlan 1
+           ->  Seq Scan on encounters n  (cost=0.00..18577.92 rows=1 width=0)
+                 Filter: ((encounter_id <> i.encounter_id) AND (admission_date >= i.discharge_date) AND (patient_id = i.patient_id) AND (admission_date <= (i.discharge_date + 30)))
+         SubPlan 2
+           ->  Seq Scan on encounters n_1  (cost=0.00..18577.92 rows=1 width=0)
+                 Filter: ((encounter_id <> i.encounter_id) AND (admission_date >= i.discharge_date) AND (patient_id = i.patient_id) AND (admission_date <= (i.discharge_date + 30)))
+ JIT:
+   Functions: 28
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+(23 rows)
+
