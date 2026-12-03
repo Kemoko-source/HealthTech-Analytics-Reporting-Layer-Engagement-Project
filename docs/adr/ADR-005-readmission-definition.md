@@ -1,6 +1,6 @@
 # ADR-005: Readmission means an unplanned return to hospital within 30 days of an inpatient discharge
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted, to be confirmed against the penalty scheme by Dr. Mensah · **Date:** 2026-12-03
 
 ## Context
 

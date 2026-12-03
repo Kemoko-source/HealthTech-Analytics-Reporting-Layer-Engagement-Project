@@ -1,6 +1,6 @@
 # ADR-006: A separate reporting schema that only reads the clinical one
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted · **Date:** 2026-12-03
 
 ## Context
 

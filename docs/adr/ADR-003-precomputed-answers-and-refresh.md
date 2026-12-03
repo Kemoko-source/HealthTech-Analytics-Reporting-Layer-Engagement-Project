@@ -1,6 +1,6 @@
 # ADR-003: Store the four answers and rebuild them nightly
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted · **Date:** 2026-12-03
 
 ## Context
 

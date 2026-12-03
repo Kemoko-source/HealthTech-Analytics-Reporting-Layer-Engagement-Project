@@ -1,6 +1,6 @@
 # ADR-004: Provider department history is kept as dated versions, and partly reconstructed
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted · **Date:** 2026-12-03
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-002: Diagnoses and procedures are two link tables, paired only for Q2
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted · **Date:** 2026-12-03
 
 ## Context
 

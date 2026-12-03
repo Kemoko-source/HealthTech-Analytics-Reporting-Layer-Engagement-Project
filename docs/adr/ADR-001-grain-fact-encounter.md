@@ -1,6 +1,6 @@
 # ADR-001: One row of the central table is one patient visit
 
-**Status:** Draft · **Date:** 2026-12-02
+**Status:** Accepted · **Date:** 2026-12-03
 
 ## Context
 
