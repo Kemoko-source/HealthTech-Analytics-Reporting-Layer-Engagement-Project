@@ -26,8 +26,9 @@ services:
 
     # --- Network --------------------------------------------------------------
     # Host port 5433 avoids clashing with a PostgreSQL already installed on the laptop.
+    # Bound to 127.0.0.1 so only this machine can connect, not the rest of the network.
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
 
     # --- Storage --------------------------------------------------------------
     volumes:

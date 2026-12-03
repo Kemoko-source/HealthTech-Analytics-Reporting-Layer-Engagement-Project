@@ -15,7 +15,7 @@ in milliseconds, without touching the clinical database. Start with the memo to 
 ```bash
 cp .env.example .env            # then set POSTGRES_PASSWORD to a password of your own
 ./scripts/rebuild.sh            # load the sample, build the reporting layer, first refresh
-./tests/refresh_tests.sh        # 19 checks; ends with "All tests passed."
+./tests/refresh_tests.sh        # 24 checks; ends with "All tests passed."
 ```
 
 `rebuild.sh` starts PostgreSQL, loads the provided extract, applies `sql/01..05` in order,
@@ -80,7 +80,7 @@ bound. Results: [docs/timings.md](docs/timings.md).
 | `diagnosis/` | Read-only data checks (F-01 to F-26) |
 | `sql/` | The reporting layer, applied in order: roles and schema, tables, stored answers, refresh, status |
 | `reports/` | The questions against the reporting layer, plus the status check |
-| `tests/` | Refresh tests: repeatable, reconciles with clinical, failure-safe, no overlap, quality gate |
+| `tests/` | Refresh tests: repeatable, reconciles with clinical, failure-safe, no overlap, quality gate, provider moves |
 | `docs/` | Findings, ERDs, ADRs, timings, NoSQL memo, improvement, client memo |
 | `evidence/` | Raw query plans, timings, row counts and rebuild output |
 

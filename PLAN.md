@@ -5,6 +5,22 @@ topic 13: **measure the pain → diagnose → declare the grain → build → me
 both scales → write**. Every claim in a deliverable must trace back to a query
 or a timing we saved in `evidence/`.
 
+> **Status (2026-12-03): built.** This was the plan written before the build. Where the
+> build differs, the build and the ADRs are right; see "What changed from the plan" below.
+> The current layout is in the README.
+
+## What changed from the plan, and why
+
+| Plan | Built | Why |
+|---|---|---|
+| `staging` schema between clinical and reporting | No staging schema. Cleaning happens in the load queries (`sql/04_refresh.sql`); rejected rows go to `reporting.quarantine` with the reason | One schema fewer to build and secure; the clean-up rules fit in the load queries, and quarantine keeps the evidence |
+| `dim_date` | Not built; months are `date_trunc` columns on the facts | Every report groups by month only; no fiscal calendar or holidays were asked for |
+| `dim_patient` | Not built; `patient_id` stays on `fact_encounter` | No report needs patient attributes; leaving names and birth dates out is also safer |
+| — | `dim_diagnosis`, `dim_procedure` added | One normalised code per condition (F-15) for Q2 |
+| `sql/00..07` (eight files) | `sql/01..05` (five files): roles and schema, tables, stored answers, refresh with quality gate, status view | Fewer files, one concern each |
+| `scripts/lib.sh`, `scripts/scale.sh` | Not needed | Each script reads `.env` through Docker Compose; scaling is two `scale_up.py` commands in the README |
+| SQL tests with rollback | Shell tests (`tests/refresh_tests.sh`) | The refresh commits on its own (to log failures), so it cannot be tested inside a rolled-back transaction |
+
 ---
 
 ## 0. What we have, and what is missing

@@ -6,7 +6,10 @@
 # 3. A failed refresh is logged and leaves last night's answers in place.
 # 4. A second refresh started while one is running exits without doing anything.
 # 5. The quality gate blocks a load that shrank, and data_status reports it (improvement).
-# Only the reporting schema is touched; clinical is read, never changed.
+# 6. A provider's department move is recorded as a new history period (ADR-004).
+# Only the reporting schema is touched; clinical is read, never changed. Each test undoes
+# its own changes, even if the script is interrupted; the runs it makes stay in
+# refresh_log, so run the tests on a development copy, not production.
 
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -28,6 +31,14 @@ answers_md5() {
             SELECT 'q3' || m::text      FROM reporting.mv_readmission_month m UNION ALL
             SELECT 'q4' || m::text      FROM reporting.mv_revenue_month     m) x"
 }
+# Undo a test's changes whatever happens (a failure, Ctrl+C): each test that changes
+# something puts the SQL that reverses it in $restore_sql, and clears it when done.
+restore_sql=""
+cleanup() {
+    if [ -n "$restore_sql" ]; then psql_db -q -c "$restore_sql" >/dev/null; restore_sql=""; fi
+}
+trap cleanup EXIT
+
 last_run() { psql_db -Atc "SELECT $1 FROM reporting.refresh_log ORDER BY refresh_id DESC LIMIT 1"; }
 run_count() { psql_db -Atc "SELECT count(*) FROM reporting.refresh_log"; }
 
@@ -73,11 +84,12 @@ done <<< "$reconciliation"
 echo "== 3. A failed refresh keeps the previous answers"
 before=$(answers_md5)
 # Make the next load fail: a rule no visit can satisfy, checked only for new rows.
+restore_sql="ALTER TABLE reporting.fact_encounter DROP CONSTRAINT IF EXISTS test_force_failure"
 psql_db -q -c "ALTER TABLE reporting.fact_encounter ADD CONSTRAINT test_force_failure CHECK (false) NOT VALID"
 ./scripts/refresh.sh >/dev/null 2>&1
 check "failed run is logged as failed" "failed" "$(last_run status)"
 check "answers unchanged after the failed run" "$before" "$(answers_md5)"
-psql_db -q -c "ALTER TABLE reporting.fact_encounter DROP CONSTRAINT test_force_failure"
+cleanup
 
 echo "== 4. Two refreshes cannot overlap"
 runs_before=$(run_count)
@@ -97,10 +109,14 @@ echo "== 5. Quality gate and data status"
 check "status is OK after a good refresh" "OK" "$(psql_db -Atc "SELECT status FROM reporting.data_status")"
 before=$(answers_md5)
 # Pretend the last good run had twice as many visits, so tonight's load looks like a 50% drop.
+# The real counts are saved first and put back afterwards, so the log's history stays true.
+good_id=$(psql_db -Atc "SELECT max(refresh_id) FROM reporting.refresh_log WHERE status = 'succeeded'")
+good_counts=$(psql_db -Atc "SELECT row_counts FROM reporting.refresh_log WHERE refresh_id = $good_id")
+restore_sql="UPDATE reporting.refresh_log SET row_counts = '$good_counts'::jsonb WHERE refresh_id = $good_id"
 psql_db -q -c "
     UPDATE reporting.refresh_log
     SET row_counts = jsonb_set(row_counts, '{fact_encounter}', to_jsonb((row_counts->>'fact_encounter')::bigint * 2))
-    WHERE refresh_id = (SELECT max(refresh_id) FROM reporting.refresh_log WHERE status = 'succeeded')"
+    WHERE refresh_id = $good_id"
 ./scripts/refresh.sh >/dev/null 2>&1
 check "a 50% drop in visits fails the run" "failed" "$(last_run status)"
 case "$(last_run error)" in
@@ -113,6 +129,36 @@ check "status warns the figures are stale" "STALE" "$(psql_db -Atc "SELECT statu
 psql_db -q -c "SET ROLE reporting_owner" -c "CALL reporting.refresh(p_force => true)"
 check "a forced refresh succeeds" "succeeded" "$(last_run status)"
 check "status is OK again" "OK" "$(psql_db -Atc "SELECT status FROM reporting.data_status")"
+cleanup
+check "the doubled count is put back in the log" "$good_counts"     "$(psql_db -Atc "SELECT row_counts FROM reporting.refresh_log WHERE refresh_id = $good_id")"
+
+echo "== 6. A provider's department move is recorded as history"
+# Clinical cannot be changed, so the move is staged on the reporting side: we make the
+# reporting layer believe a provider was in another department. The next refresh sees
+# clinical disagree and must close that period yesterday and open a 'tracked' one today.
+before=$(answers_md5)
+read -r pid real_dept fake_dept valid_from <<< "$(psql_db -At -F ' ' -c "
+    SELECT d.provider_id, d.department_id,
+           (SELECT min(department_id) FROM reporting.dim_department WHERE department_id <> d.department_id),
+           d.valid_from
+    FROM reporting.dim_provider d
+    JOIN clinical.providers p ON p.provider_id = d.provider_id AND p.department_id = d.department_id
+    WHERE d.is_current AND d.valid_from < current_date
+    ORDER BY d.provider_id LIMIT 1")"
+restore_sql="
+    DELETE FROM reporting.dim_provider
+    WHERE provider_id = $pid AND history_source = 'tracked' AND valid_from = current_date;
+    UPDATE reporting.dim_provider SET department_id = $real_dept, valid_to = '9999-12-31'
+    WHERE provider_id = $pid AND valid_from = '$valid_from';"
+psql_db -q -c "UPDATE reporting.dim_provider SET department_id = $fake_dept WHERE provider_id = $pid AND is_current"
+./scripts/refresh.sh >/dev/null 2>&1
+check "the old period ends yesterday" "$(psql_db -Atc "SELECT current_date - 1")"     "$(psql_db -Atc "SELECT valid_to FROM reporting.dim_provider WHERE provider_id = $pid AND valid_from = '$valid_from'")"
+check "a new 'tracked' period starts today in the real department" "$real_dept tracked"     "$(psql_db -Atc "SELECT department_id || ' ' || history_source FROM reporting.dim_provider
+                     WHERE provider_id = $pid AND is_current AND valid_from = current_date")"
+check "the provider has exactly one current period" "1"     "$(psql_db -Atc "SELECT count(*) FROM reporting.dim_provider WHERE provider_id = $pid AND is_current")"
+cleanup
+./scripts/refresh.sh >/dev/null 2>&1               # rebuild the facts with the real history
+check "answers are back to normal after clean-up" "$before" "$(answers_md5)"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All tests passed."; else echo "$failures test(s) failed."; exit 1; fi

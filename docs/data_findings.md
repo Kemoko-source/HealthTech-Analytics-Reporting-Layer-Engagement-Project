@@ -64,7 +64,7 @@ Risk = how badly the problem distorts a number leadership will act on, multiplie
 many rows it touches. **High:** changes one of the four reported answers. **Medium:**
 distorts history, a subgroup, or a future report. **Low:** real but outside the four reports.
 
-Decision codes: **Fix** = correct in the reporting layer's staging step, keeping the original;
+Decision codes: **Fix** = correct while loading the reporting layer (the clinical original is unchanged);
 **Quarantine** = keep out of reports, store with the reason; **Flag** = report the problem
 and leave the business decision to HealthTech; **Accept** = not an error.
 

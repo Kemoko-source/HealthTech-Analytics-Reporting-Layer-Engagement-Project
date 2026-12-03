@@ -14,8 +14,15 @@ database and moving to MongoDB.
 - The reporting layer is a **separate schema, `reporting`, in the same database**.
 - **Nothing is created in `clinical`:** no indexes, views, triggers or columns. This is
   proven by comparing the list of objects in `clinical` before and after the build.
-- The refresh runs as a dedicated login that can **only read** `clinical` and owns
-  `reporting`. Analysts get a login that can only read `reporting`.
+- Two roles separate the duties. `reporting_owner` owns `reporting` and can **only read**
+  `clinical` (through the built-in `pg_read_all_data`, so no grant is ever added to a
+  clinical table). `reporting_reader` can only read `reporting`. In this lab both are
+  group roles without a password: the scripts connect as the lab's admin user and switch
+  to `reporting_owner` (`SET ROLE`) before building or refreshing, so every object is
+  created and loaded with that role's limited rights. **In production**, create one login
+  for the nightly job that is a member of `reporting_owner` only, and one login per analyst
+  that is a member of `reporting_reader` only. No one connects as the admin user.
+- The database port is published to this machine only (`127.0.0.1`), not to the network.
 - In production, the refresh should read from a copy (replica) of the clinical database, so
   even the nightly read never competes with bedside work. Recommended, not built here.
 

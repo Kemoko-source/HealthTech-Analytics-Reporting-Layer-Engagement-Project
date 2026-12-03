@@ -53,7 +53,7 @@ covers a missed night (no good run in 26 hours) and a refresh that died without 
 
 ## Proof it works
 
-`tests/refresh_tests.sh`, test 5, on the sample. All 19 tests pass:
+`tests/refresh_tests.sh`, test 5, on the sample. All 24 tests pass:
 
 ```
 == 5. Quality gate and data status
