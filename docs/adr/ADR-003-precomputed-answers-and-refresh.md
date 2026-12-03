@@ -55,6 +55,13 @@ Reports read only these views: a few hundred rows each.
   (Session 5); if it outgrows the night, incremental loading is the next step.
 - **Cost if wrong:** if leadership needs same-day figures, the schedule changes, not the
   design.
-- Open point for the build: confirm that refreshing the views does not block a report that
-  is running at the same moment (`REFRESH MATERIALIZED VIEW CONCURRENTLY` needs a unique
-  index per view); measured, not assumed.
+- The four views are refreshed `CONCURRENTLY` (each has a unique index), so a report
+  reading an answer is never blocked by the refresh. Measured on the sample: concurrent and
+  plain refresh cost the same (about 1 s for all four).
+- Known cost, accepted: foreign keys are checked row by row during the load, about 10 s of
+  the sample refresh (load 18.7 s with keys, 8.1 s without). Dropping and re-adding the
+  keys around the load would save that, at the price of more moving parts; revisit only if
+  the refresh outgrows its window.
+- Tested (`tests/refresh_tests.sh`): a second run gives identical answers; answers
+  reconcile with clinical; a failed run is logged and leaves the previous answers in place;
+  a refresh started during another exits without changes.
