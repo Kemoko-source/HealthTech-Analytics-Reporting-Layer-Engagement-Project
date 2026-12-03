@@ -14,8 +14,8 @@ cd "$(dirname "$0")/.."
 
 psql_db() { docker compose exec -T db psql -X -v ON_ERROR_STOP=1 "$@"; }
 failures=0
-check() {   # check <description> <expected> <actual>
-    if [ "$2" = "$3" ]; then echo "PASS  $1"
+check() {   # check <description> <expected> <actual>; an empty result (query failed) never passes
+    if [ -n "$3" ] && [ "$2" = "$3" ]; then echo "PASS  $1"
     else echo "FAIL  $1 (expected '$2', got '$3')"; failures=$((failures + 1)); fi
 }
 
