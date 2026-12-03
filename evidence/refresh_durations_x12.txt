@@ -1,0 +1,7 @@
+ refresh_id |  status   | seconds | visits  
+------------+-----------+---------+---------
+          1 | succeeded |   502.7 | 1664256
+          2 | succeeded |   502.2 | 1664256
+          3 | succeeded |   476.3 | 1664256
+(3 rows)
+

@@ -6,7 +6,9 @@
 --   3. inside one sub-transaction: updates the small dimensions, records provider
 --      department moves (ADR-004), rebuilds all facts from clinical, quarantines bad rows,
 --      refreshes the four stored answers
---   4. marks the run 'succeeded' with row counts, or 'failed' with the error; on failure
+--   4. quality gate (improvement, docs/improvement.md): before publishing, compares the
+--      new load with the last good run; a sharp drop or too many rejected rows fails the run
+--   5. marks the run 'succeeded' with row counts, or 'failed' with the error; on failure
 --      every change from step 3 is rolled back, so reports keep last night's answers
 -- Running it twice in a row gives the same result.
 
@@ -256,11 +258,22 @@ $$;
 
 
 -- --- The nightly job ---------------------------------------------------------
-CREATE PROCEDURE reporting.refresh()
+-- p_force => true skips the quality gate, for a drop that is known to be genuine
+-- (for example records archived from the clinical system). Use it by hand, never in cron.
+CREATE PROCEDURE reporting.refresh(p_force boolean DEFAULT false)
 LANGUAGE plpgsql AS $$
 DECLARE
     v_refresh_id integer;
     v_lock_key   constant bigint := hashtext('reporting.refresh');
+    -- Quality gate limits. Clinical history only grows, so the new load should never
+    -- be much smaller than the last good one; normally about 0.1% of rows are rejected.
+    c_max_drop        constant numeric := 0.05;   -- visits or bills down more than 5%
+    c_max_quarantined constant numeric := 0.02;   -- more than 2% of incoming rows rejected
+    v_previous   jsonb;                           -- row counts of the last good run
+    v_visits     bigint;
+    v_bills      bigint;
+    v_rejected   bigint;
+    v_kept       bigint;
 BEGIN
     IF NOT pg_try_advisory_lock(v_lock_key) THEN
         RAISE NOTICE 'A refresh is already running; this one exits without changes.';
@@ -302,6 +315,33 @@ BEGIN
         CALL reporting.load_dim_provider();
         CALL reporting.load_facts(v_refresh_id);
 
+        -- Quality gate: refuse to publish a load that looks broken. RAISE jumps to the
+        -- EXCEPTION block below, so the run is logged as failed with this message and the
+        -- previous answers stay in place.
+        SELECT row_counts INTO v_previous FROM reporting.refresh_log
+        WHERE status = 'succeeded' ORDER BY refresh_id DESC LIMIT 1;   -- none on the first run
+        SELECT count(*) INTO v_visits   FROM reporting.fact_encounter;
+        SELECT count(*) INTO v_bills    FROM reporting.fact_billing;
+        SELECT count(*) INTO v_rejected FROM reporting.quarantine;
+        v_kept := v_visits + v_bills
+                + (SELECT count(*) FROM reporting.encounter_diagnosis)
+                + (SELECT count(*) FROM reporting.encounter_procedure);
+
+        IF NOT p_force THEN
+            IF v_visits < (v_previous->>'fact_encounter')::bigint * (1 - c_max_drop) THEN
+                RAISE EXCEPTION 'Quality gate: visits fell from % to % since the last good run',
+                    v_previous->>'fact_encounter', v_visits;
+            END IF;
+            IF v_bills < (v_previous->>'fact_billing')::bigint * (1 - c_max_drop) THEN
+                RAISE EXCEPTION 'Quality gate: bills fell from % to % since the last good run',
+                    v_previous->>'fact_billing', v_bills;
+            END IF;
+            IF v_rejected > (v_rejected + v_kept) * c_max_quarantined THEN
+                RAISE EXCEPTION 'Quality gate: % of % incoming rows were rejected (limit % percent)',
+                    v_rejected, v_rejected + v_kept, c_max_quarantined * 100;
+            END IF;
+        END IF;
+
         ANALYZE reporting.fact_encounter, reporting.fact_billing,
                 reporting.encounter_diagnosis, reporting.encounter_procedure, reporting.dim_provider;
 
@@ -319,6 +359,7 @@ BEGIN
                 'encounter_diagnosis', (SELECT count(*) FROM reporting.encounter_diagnosis),
                 'encounter_procedure', (SELECT count(*) FROM reporting.encounter_procedure),
                 'dim_provider',        (SELECT count(*) FROM reporting.dim_provider),
+                'latest_visit',        (SELECT max(admission_date) FROM reporting.fact_encounter),
                 'quarantined',         (SELECT coalesce(jsonb_object_agg(reason, n), '{}')
                                         FROM (SELECT source_table || ': ' || reason AS reason, count(*) AS n
                                               FROM reporting.quarantine GROUP BY 1) q))

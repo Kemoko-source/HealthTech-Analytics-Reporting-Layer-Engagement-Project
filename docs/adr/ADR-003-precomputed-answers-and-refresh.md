@@ -51,8 +51,11 @@ Reports read only these views: a few hundred rows each.
 ## Consequences
 
 - Answers are as fresh as last night. Today's visits appear tomorrow: stated in the memo.
-- Each refresh reads all of `clinical` once a night. Its duration is measured at both scales
-  (Session 5); if it outgrows the night, incremental loading is the next step.
+- Each refresh reads all of `clinical` once a night: about 2.5 min at default scale and 8 min
+  at 3× (`docs/timings.md`), while the four reports drop from 1.6–45 s to under 6 ms. If
+  the refresh ever outgrows the night, incremental loading is the next step.
+- Before publishing, a quality gate refuses a load that shrank or rejected too many rows
+  (`docs/improvement.md`).
 - **Cost if wrong:** if leadership needs same-day figures, the schedule changes, not the
   design.
 - The four views are refreshed `CONCURRENTLY` (each has a unique index), so a report

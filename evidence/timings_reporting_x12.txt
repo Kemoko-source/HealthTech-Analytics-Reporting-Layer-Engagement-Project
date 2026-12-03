@@ -1,0 +1,4 @@
+reports/q1_specialty_volume.sql | cold 4.132 ms | warm median 3.937 ms | warm runs: 3.937 3.387 4.717 3.909 4.002
+reports/q2_dx_proc_pairs.sql | cold 3.665 ms | warm median 1.725 ms | warm runs: 1.725 1.501 1.535 2.242 2.426
+reports/q3_readmissions.sql | cold 4.927 ms | warm median 2.753 ms | warm runs: 2.502 2.753 2.258 3.691 3.029
+reports/q4_revenue.sql | cold 4.295 ms | warm median 3.052 ms | warm runs: 2.033 3.052 3.194 3.260 2.664

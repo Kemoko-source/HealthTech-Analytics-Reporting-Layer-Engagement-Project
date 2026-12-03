@@ -5,6 +5,7 @@
 # 2. The answers reconcile with the clinical data (nothing lost or double-counted).
 # 3. A failed refresh is logged and leaves last night's answers in place.
 # 4. A second refresh started while one is running exits without doing anything.
+# 5. The quality gate blocks a load that shrank, and data_status reports it (improvement).
 # Only the reporting schema is touched; clinical is read, never changed.
 
 set -uo pipefail
@@ -91,6 +92,27 @@ case "$second_output" in
 esac
 check "only one new run in the log" "$((runs_before + 1))" "$(run_count)"
 check "the first run succeeded" "succeeded" "$(last_run status)"
+
+echo "== 5. Quality gate and data status"
+check "status is OK after a good refresh" "OK" "$(psql_db -Atc "SELECT status FROM reporting.data_status")"
+before=$(answers_md5)
+# Pretend the last good run had twice as many visits, so tonight's load looks like a 50% drop.
+psql_db -q -c "
+    UPDATE reporting.refresh_log
+    SET row_counts = jsonb_set(row_counts, '{fact_encounter}', to_jsonb((row_counts->>'fact_encounter')::bigint * 2))
+    WHERE refresh_id = (SELECT max(refresh_id) FROM reporting.refresh_log WHERE status = 'succeeded')"
+./scripts/refresh.sh >/dev/null 2>&1
+check "a 50% drop in visits fails the run" "failed" "$(last_run status)"
+case "$(last_run error)" in
+    "Quality gate: visits fell"*) check "the log says why" "yes" "yes" ;;
+    *)                            check "the log says why" "yes" "no" ;;
+esac
+check "answers unchanged after the blocked run" "$before" "$(answers_md5)"
+check "status warns the figures are stale" "STALE" "$(psql_db -Atc "SELECT status FROM reporting.data_status")"
+# A known, genuine drop can be pushed through by hand; the new good run clears the warning.
+psql_db -q -c "SET ROLE reporting_owner" -c "CALL reporting.refresh(p_force => true)"
+check "a forced refresh succeeds" "succeeded" "$(last_run status)"
+check "status is OK again" "OK" "$(psql_db -Atc "SELECT status FROM reporting.data_status")"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All tests passed."; else echo "$failures test(s) failed."; exit 1; fi

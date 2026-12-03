@@ -1,0 +1,79 @@
+ Container healthtech-db Running 
+ Container healthtech-db Waiting 
+ Container healthtech-db Healthy 
+psql:schema.sql:6: NOTICE:  drop cascades to 8 other objects
+DETAIL:  drop cascades to table clinical.specialties
+drop cascades to table clinical.departments
+drop cascades to table clinical.providers
+drop cascades to table clinical.patients
+drop cascades to table clinical.encounters
+drop cascades to table clinical.diagnoses
+drop cascades to table clinical.procedures
+drop cascades to table clinical.billing
+Timing is on.
+SET
+Time: 0.324 ms
+COPY 12
+Time: 7.216 ms
+COPY 33
+Time: 6.271 ms
+COPY 318
+Time: 9.469 ms
+COPY 486240
+Time: 5290.642 ms (00:05.291)
+COPY 1664256
+Time: 19248.378 ms (00:19.248)
+COPY 3067344
+Time: 48585.872 ms (00:48.586)
+COPY 1516524
+Time: 22932.414 ms (00:22.932)
+COPY 1639344
+Time: 19022.272 ms (00:19.022)
+ANALYZE
+Time: 4377.645 ms (00:04.378)
+ table_name  |  count  
+-------------+---------
+ billing     | 1639344
+ departments |      33
+ diagnoses   | 3067344
+ encounters  | 1664256
+ patients    |  486240
+ procedures  | 1516524
+ providers   |     318
+ specialties |      12
+(8 rows)
+
+Time: 1483.362 ms (00:01.483)
+== sql/01_schema_and_roles.sql
+psql:/workspace/sql/01_schema_and_roles.sql:22: NOTICE:  role "reporting_owner" has already been granted membership in role "pg_read_all_data" by role "healthtech"
+psql:/workspace/sql/01_schema_and_roles.sql:25: NOTICE:  drop cascades to 19 other objects
+DETAIL:  drop cascades to table reporting.dim_specialty
+drop cascades to table reporting.dim_department
+drop cascades to table reporting.dim_provider
+drop cascades to table reporting.dim_diagnosis
+drop cascades to table reporting.dim_procedure
+drop cascades to table reporting.fact_encounter
+drop cascades to table reporting.encounter_diagnosis
+drop cascades to table reporting.encounter_procedure
+drop cascades to table reporting.fact_billing
+drop cascades to table reporting.refresh_log
+drop cascades to table reporting.quarantine
+drop cascades to materialized view reporting.mv_specialty_month
+drop cascades to materialized view reporting.mv_dx_proc_pair
+drop cascades to materialized view reporting.mv_readmission_month
+drop cascades to materialized view reporting.mv_revenue_month
+drop cascades to function reporting.normalise_icd10(text)
+drop cascades to function reporting.load_dim_provider()
+drop cascades to function reporting.load_facts(integer)
+drop cascades to function reporting.refresh()
+== sql/02_tables.sql
+== sql/03_answers.sql
+== sql/04_refresh.sql
+ refresh_id |  status   |    duration     |                                                                                                           row_counts                                                                                                            | error 
+------------+-----------+-----------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+          1 | succeeded | 00:08:22.676416 | {"quarantined": {"billing: duplicate bill": 5028, "billing: unknown encounter": 3732}, "dim_provider": 666, "fact_billing": 1630584, "fact_encounter": 1664256, "encounter_diagnosis": 3042144, "encounter_procedure": 1516524} | 
+(1 row)
+
+clinical before: 16 objects, md5 01a8b32af2b4d28449fbbfc3ab7d36e3
+clinical after : 16 objects, md5 01a8b32af2b4d28449fbbfc3ab7d36e3
+OK: clinical schema unchanged.
