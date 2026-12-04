@@ -6,6 +6,8 @@
 -- itself, so it reflects the visit at the time. providers.specialty_id is the
 -- provider's specialty today and would rewrite history if a provider changed.
 -- LEFT JOIN so encounters with a missing or unknown specialty are counted, not dropped.
+-- Month = month of admission (admission_month). Q4 uses billing_month on purpose: revenue
+-- is reported by when the bill was raised, which can fall in a later month than the visit.
 
 SELECT
     s.specialty_name,

@@ -1,7 +1,8 @@
 -- 01 Schema and roles for the reporting layer (ADR-006).
 -- Creates nothing in the clinical schema and changes none of its privileges.
 -- Re-runnable: drops and recreates the reporting schema (this erases provider history,
--- so it is only for a full rebuild; the nightly job is reporting.refresh()).
+-- so it is only for a full rebuild; the nightly job is reporting.refresh()). Run it through
+-- scripts/rebuild.sh, which refuses if tracked provider moves would be lost.
 
 -- --- Roles -------------------------------------------------------------------
 -- reporting_owner : owns the reporting schema and runs the refresh. Reads clinical

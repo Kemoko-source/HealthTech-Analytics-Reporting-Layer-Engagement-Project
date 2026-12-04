@@ -18,9 +18,11 @@ cp .env.example .env            # then set POSTGRES_PASSWORD to a password of yo
 ./tests/refresh_tests.sh        # 24 checks; ends with "All tests passed."
 ```
 
-`rebuild.sh` starts PostgreSQL, loads the provided extract, applies `sql/01..05` in order,
-runs the first refresh, and fails if anything in the `clinical` schema changed.
-It takes about a minute on the sample. It erases provider history, so use it only to start over.
+`rebuild.sh` starts PostgreSQL, loads the provided extract, applies the `sql/` files in order
+(`01_schema_and_roles.sql`, `02_tables.sql`, `03_answers.sql`, `04_refresh.sql`,
+`05_data_status.sql`), runs the first refresh, and fails if anything in the `clinical` schema
+changed. It takes about a minute on the sample. It erases provider history, so it refuses to
+run if tracked provider moves exist, unless you start it with `FORCE=1 ./scripts/rebuild.sh`.
 
 ## Using the reports
 
@@ -44,7 +46,8 @@ the `reporting` schema only.
 ./scripts/refresh.sh            # exits 1 unless the refresh succeeded
 ```
 
-Schedule it at 02:00, e.g. with cron: `0 2 * * * /path/to/scripts/refresh.sh`.
+Schedule it at 02:00, e.g. with cron: `0 2 * * * /path/to/project/scripts/refresh.sh`.
+The script moves to the project root itself, so cron can start it from any folder.
 Every run is recorded in `reporting.refresh_log`, and rejected rows go to
 `reporting.quarantine` with the reason. If the new load looks broken (visits or bills down
 more than 5%, more than 2% of rows rejected), the refresh refuses to publish and keeps the
@@ -78,7 +81,7 @@ bound. Results: [docs/timings.md](docs/timings.md).
 | `scripts/` | Load, scale, rebuild, refresh and measure |
 | `baseline/` | The four questions against the clinical schema as it is |
 | `diagnosis/` | Read-only data checks (F-01 to F-26) |
-| `sql/` | The reporting layer, applied in order: roles and schema, tables, stored answers, refresh, status |
+| `sql/` | The reporting layer, applied in order: `01_schema_and_roles`, `02_tables`, `03_answers`, `04_refresh`, `05_data_status` |
 | `reports/` | The questions against the reporting layer, plus the status check |
 | `tests/` | Refresh tests: repeatable, reconciles with clinical, failure-safe, no overlap, quality gate, provider moves |
 | `docs/` | Findings, ERDs, ADRs, timings, NoSQL memo, improvement, client memo |

@@ -14,6 +14,10 @@ import shutil
 import sys
 from pathlib import Path
 
+# The README promises Python 3.9+ with the standard library only; enforce it here.
+if sys.version_info < (3, 9):
+    sys.exit("scale_up.py needs Python 3.9 or newer.")
+
 # --- Settings -----------------------------------------------------------------
 SOURCE = Path(__file__).resolve().parent.parent / "M04_Resources" / "data"
 ID_SHIFT = 10_000_000   # larger than any table's ID range, so copies never collide

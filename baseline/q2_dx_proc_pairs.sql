@@ -7,6 +7,8 @@
 -- 4 procedures = 12 rows), and the same code can be recorded twice on one encounter,
 -- so we count DISTINCT encounters per pair rather than joined rows.
 -- Codes are used exactly as entered: no normalising of case, dots or spaces.
+-- So this is NOT directly comparable with reports/q2_dx_proc_pairs.sql, which merges
+-- spellings of the same code (F-15): there, 'E11.9' and 'e119' count as one diagnosis.
 
 SELECT
     d.icd10_code,

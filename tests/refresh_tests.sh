@@ -39,6 +39,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Start-up sweep: if an earlier run was killed before its clean-up, test 3's blocking rule
+# could still be on fact_encounter and would make every refresh fail. Remove it first.
+psql_db -q -c "SET client_min_messages = warning" \
+        -c "ALTER TABLE reporting.fact_encounter DROP CONSTRAINT IF EXISTS test_force_failure" >/dev/null
+
 last_run() { psql_db -Atc "SELECT $1 FROM reporting.refresh_log ORDER BY refresh_id DESC LIMIT 1"; }
 run_count() { psql_db -Atc "SELECT count(*) FROM reporting.refresh_log"; }
 
@@ -64,6 +69,8 @@ if ! reconciliation=$(psql_db -At -F ' ' -c "
     SELECT 'discharges',    (SELECT sum(literal_discharges) FROM reporting.mv_readmission_month),
                             (SELECT count(*) FROM clinical.encounters WHERE discharge_date IS NOT NULL)
     UNION ALL
+    -- NOTE: this repeats the literal 30-day rule from sql/04_refresh.sql on purpose, as an
+    -- independent check. If ADR-005's literal definition changes, change both places.
     SELECT 'literal_readmissions',
                             (SELECT sum(literal_readmitted) FROM reporting.mv_readmission_month),
                             (SELECT count(*) FROM clinical.encounters i
@@ -95,7 +102,11 @@ echo "== 4. Two refreshes cannot overlap"
 runs_before=$(run_count)
 ./scripts/refresh.sh >/dev/null 2>&1 &
 first_pid=$!
-sleep 3                                                     # let the first one take the lock
+# Wait until the first one holds the refresh lock (up to 30 s), rather than a fixed pause.
+for _ in $(seq 60); do
+    [ "$(psql_db -Atc "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted")" = "0" ] || break
+    sleep 0.5
+done
 second_output=$(./scripts/refresh.sh 2>&1)
 wait "$first_pid"
 case "$second_output" in
@@ -152,10 +163,17 @@ restore_sql="
     WHERE provider_id = $pid AND valid_from = '$valid_from';"
 psql_db -q -c "UPDATE reporting.dim_provider SET department_id = $fake_dept WHERE provider_id = $pid AND is_current"
 ./scripts/refresh.sh >/dev/null 2>&1
-check "the old period ends yesterday" "$(psql_db -Atc "SELECT current_date - 1")"     "$(psql_db -Atc "SELECT valid_to FROM reporting.dim_provider WHERE provider_id = $pid AND valid_from = '$valid_from'")"
-check "a new 'tracked' period starts today in the real department" "$real_dept tracked"     "$(psql_db -Atc "SELECT department_id || ' ' || history_source FROM reporting.dim_provider
-                     WHERE provider_id = $pid AND is_current AND valid_from = current_date")"
-check "the provider has exactly one current period" "1"     "$(psql_db -Atc "SELECT count(*) FROM reporting.dim_provider WHERE provider_id = $pid AND is_current")"
+yesterday=$(psql_db -Atc "SELECT current_date - 1")
+old_end=$(psql_db -Atc "SELECT valid_to FROM reporting.dim_provider WHERE provider_id = $pid AND valid_from = '$valid_from'")
+check "the old period ends yesterday" "$yesterday" "$old_end"
+
+expected_new="$real_dept tracked"            # department_id and history_source of the new period
+actual_new=$(psql_db -Atc "SELECT department_id || ' ' || history_source FROM reporting.dim_provider
+                           WHERE provider_id = $pid AND is_current AND valid_from = current_date")
+check "a new 'tracked' period starts today in the real department" "$expected_new" "$actual_new"
+
+current_periods=$(psql_db -Atc "SELECT count(*) FROM reporting.dim_provider WHERE provider_id = $pid AND is_current")
+check "the provider has exactly one current period" "1" "$current_periods"
 cleanup
 ./scripts/refresh.sh >/dev/null 2>&1               # rebuild the facts with the real history
 check "answers are back to normal after clean-up" "$before" "$(answers_md5)"

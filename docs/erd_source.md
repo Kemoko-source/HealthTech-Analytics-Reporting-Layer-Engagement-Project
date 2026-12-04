@@ -7,6 +7,8 @@ mean "implied, not enforced".
 
 ![Source ERD](erd_source.png)
 
+*PNG last exported from [erd_source.drawio](erd_source.drawio) on 2026-12-03. The .drawio file is the master: re-export the PNG after any edit and update this date.*
+
 Editable source: [erd_source.drawio](erd_source.drawio) (open with draw.io or the VS Code draw.io extension).
 
 ## What the diagram shows about the reporting problem

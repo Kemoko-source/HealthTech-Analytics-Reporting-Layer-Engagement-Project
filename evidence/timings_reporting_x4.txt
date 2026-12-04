@@ -1,3 +1,5 @@
+# Cold = first run after a database restart. The Docker VM's file cache can survive the restart,
+# so cold times are a lower bound and vary between machines. Warm medians are the comparable figure.
 reports/q1_specialty_volume.sql | cold 5.192 ms | warm median 5.088 ms | warm runs: 4.993 5.088 10.749 3.442 5.402
 reports/q2_dx_proc_pairs.sql | cold 3.164 ms | warm median 2.372 ms | warm runs: 3.525 1.700 2.541 1.703 2.372
 reports/q3_readmissions.sql | cold 5.763 ms | warm median 2.904 ms | warm runs: 3.498 2.172 3.642 2.290 2.904

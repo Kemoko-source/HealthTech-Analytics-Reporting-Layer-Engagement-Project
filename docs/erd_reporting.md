@@ -10,6 +10,8 @@ encounter) as recorded in the clinical system ([ADR-001](adr/ADR-001-grain-fact-
 
 ![Reporting ERD](erd_reporting.png)
 
+*PNG last exported from [erd_reporting.drawio](erd_reporting.drawio) on 2026-12-03. The .drawio file is the master: re-export the PNG after any edit and update this date.*
+
 Editable source: [erd_reporting.drawio](erd_reporting.drawio) (open with draw.io or the VS Code draw.io extension).
 
 ## Stored answers (materialized views, refreshed nightly)
